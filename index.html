@@ -265,6 +265,65 @@
   .checks{display:flex;gap:8px;flex-wrap:wrap;}
   a{color:var(--brass);}
   :focus-visible{outline:2px solid var(--brass);outline-offset:2px;}
+
+  /* stretch & yoga player (full-screen, sits above the tab bar, below sheets) */
+  body.flowing{overflow:hidden;}
+  #flow{position:fixed;inset:0;z-index:30;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;}
+  .flwrap{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+    padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));}
+  .flbar{display:flex;align-items:center;gap:8px;padding:4px 0 10px;}
+  .flbar .mid{flex:1;min-width:0;}
+  .flbar .ttl{font-weight:800;font-size:16px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .flbar .sub{font-size:12.5px;color:var(--ink2);}
+  .flbar .iconbtn.on{color:var(--brass);border-color:var(--brass);}
+  .flauto{height:42px;padding:0 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);
+    font-size:13px;font-weight:800;color:var(--ink3);flex:none;font-variant-numeric:tabular-nums;}
+  .flauto.on{color:var(--brass);border-color:var(--brass);background:var(--brass-dim);}
+  .flseg{display:flex;gap:3px;margin-bottom:12px;}
+  .flseg i{flex:1;height:4px;border-radius:2px;background:var(--grid);}
+  .flseg i.on{background:var(--brass);}
+  .flseg i.cur{background:var(--ink2);}
+  .flstage{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px;}
+  .flstage svg{display:block;width:100%;height:auto;max-height:30dvh;margin:0 auto;}
+  .flside{position:absolute;top:10px;left:10px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--brass);background:var(--brass-dim);border-radius:8px;padding:4px 9px;}
+  .flinfo{text-align:center;margin:14px 0 4px;}
+  .flcue{color:var(--ink2);font-size:14.5px;margin:6px auto 0;max-width:36ch;min-height:4.3em;}
+  .flctl{display:flex;align-items:center;justify-content:center;gap:24px;margin:6px 0 14px;}
+  .flctl .iconbtn{width:50px;height:50px;border-radius:50%;}
+  .flctl .iconbtn[disabled]{opacity:.3;}
+  .flring{position:relative;width:150px;height:150px;flex:none;border-radius:50%;}
+  .flring svg{width:100%;height:100%;display:block;}
+  .flring .trk{fill:var(--card);stroke:var(--grid);stroke-width:8;}
+  .flring .arc{fill:none;stroke:var(--brass);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .2s linear;}
+  .flring.prep .arc{stroke:var(--chart-blue);}
+  .flring.idle .arc{stroke:var(--ink3);}
+  .flring.paused .arc{stroke:var(--ink2);}
+  .flring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+  .flring .t{font-size:42px;font-weight:800;letter-spacing:-.03em;line-height:1;}
+  .flring.idle .t,.flring.paused .t{color:var(--ink2);}
+  .flring.prep .t{color:var(--chart-blue);}
+  .flring .l{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);
+    margin-top:7px;max-width:104px;text-align:center;line-height:1.3;}
+  .flring:active{transform:scale(.97);}
+  .flnext{margin-top:auto;display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--r);padding:8px 14px 8px 8px;}
+  .flnext .nm{font-weight:700;}
+  .flthumb{width:58px;height:45px;flex:none;background:var(--raised);border-radius:10px;display:block;}
+  .flrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px 10px 10px;}
+  .flitem{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 8px;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px;}
+  .fldone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-bottom:30px;}
+  .flcheck{width:72px;height:72px;border-radius:50%;background:var(--good-dim);color:var(--good);
+    display:flex;align-items:center;justify-content:center;margin-bottom:14px;}
+  .flcheck svg{width:38px;height:38px;}
+  .dot.flow{background:var(--good);}
+  .homeflow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;}
+  .homeflow .ic{width:40px;height:40px;border-radius:11px;background:var(--good-dim);color:var(--good);
+    display:flex;align-items:center;justify-content:center;flex:none;}
+  .homeflow .ic svg{width:22px;height:22px;}
+  @media (max-height:700px){.flring{width:128px;height:128px;}.flring .t{font-size:36px;}.flcue{font-size:13.5px;min-height:0;}
+    .flstage svg{max-height:26dvh;}}
 </style>
 
 <div id="app">
@@ -300,6 +359,7 @@
   <div id="sheet" role="dialog" aria-modal="true"></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="flow" hidden></div>
 
 <script>
 'use strict';
@@ -467,14 +527,16 @@ const secName=id=>{const s=SECTIONS.find(k=>k.id===id);return s?s.name:'';};
 const CARDIO_FILTER=e=>e.m.includes('Conditioning')||e.p.includes('cond'); // cardio section shows conditioning exercises regardless of workout type
 
 /* ============ state ============ */
-const APP_VERSION='1.27';
+const APP_VERSION='1.28';
 const DBKEY='liftlab.v1';
-const blank=()=>({settings:{units:'lbs',rest:[30,60,90]},custom:[],workouts:[],bodyweight:[],planned:[],templates:[],active:null});
+const blank=()=>({settings:{units:'lbs',rest:[30,60,90]},custom:[],workouts:[],bodyweight:[],planned:[],templates:[],
+  flows:[],flowLog:[],active:null}); // flows = my stretch routines, flowLog = finished stretch sessions
 let state=blank();
 try{const raw=localStorage.getItem(DBKEY); if(raw){state=Object.assign(blank(),JSON.parse(raw));}}catch(e){}
 state.custom.forEach(e=>{e.m=[].concat(e.m||e.g||'Other');}); // migrate single-group customs
 if(!Array.isArray(state.settings.rest)||state.settings.rest.length!==3)state.settings.rest=[30,60,90]; // migrate rest defaults
 if(!Array.isArray(state.templates))state.templates=[]; // migrate saved workouts
+if(!Array.isArray(state.flows))state.flows=[];if(!Array.isArray(state.flowLog))state.flowLog=[]; // stretch & yoga
 state.custom.forEach(e=>{if(!e.hands)e.hands=1;}); // migrate per-hand flag
 /* barbell + plate inventory, stored canonically in lb like every other weight */
 const PLATES_LB=[45,35,25,10,5,2.5],PLATES_KG=[25,20,15,10,5,2.5,1.25];
@@ -611,7 +673,7 @@ function render(){
   app.classList.toggle('workout',UI.mode==='workout');
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===UI.tab));
   // a live workout keeps the screen on and posts an ongoing notification
-  keepAwake(!!state.active&&UI.mode==='workout');
+  keepAwake((!!state.active&&UI.mode==='workout')||FL.open);
   if(state.active)updateWorkoutNote(true); else clearWorkoutNote();
   const v=$('#view');
   if(UI.mode==='workout'&&state.active){v.innerHTML=viewWorkout();return;}
@@ -648,6 +710,12 @@ function viewHome(){
   <button class="btn primary" data-action="start-builder" style="margin-bottom:12px">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     Create New Workout</button>`}
+  ${(()=>{const last=state.flowLog[state.flowLog.length-1];
+    return `<button class="card tap homeflow" data-action="fl-lib">
+    <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M4 9.5l8 1.5 8-1.5M12 11v4.5l-4.5 5M12 15.5l4.5 5"/></svg></span>
+    <div style="flex:1;min-width:0"><div style="font-weight:800">Stretch &amp; Yoga</div>
+      <div class="tiny muted">${last?'Last: '+esc(last.name)+' · '+fmtDate(last.date):'Guided routines with a timer and voice cues'}</div></div>
+    <div style="color:var(--brass);font-weight:800">→</div></button>`;})()}
   ${state.planned.length?`<div class="eyebrow" style="margin:14px 0 8px">Planned</div>
   ${state.planned.map(p=>`<button class="card tap spread" style="width:100%;text-align:left;padding:12px 14px" data-action="plan-open" data-id="${p.id}">
     <div><div style="font-weight:700">${esc(p.name)}</div>
@@ -914,11 +982,19 @@ function viewWorkout(){
     ${a.entries.some(e=>e.sec==='amrap')?`<button class="chip on" data-action="amrap-open">AMRAP ⏱</button>`:''}
   </div></div>
   ${(()=>{let last=null;return a.entries.map((en,ei)=>{
-    const h=en.sec&&secKey(en)!==last?`<div class="eyebrow" style="margin:16px 0 8px;color:var(--brass)">${secName(en.sec)||esc(en.sec)}</div>`:'';
+    const h=!(en.sec&&secKey(en)!==last)?'':en.sec==='stretch'
+      ?`<div class="spread" style="margin:16px 0 8px"><div class="eyebrow" style="color:var(--brass)">${secName(en.sec)}</div>
+        <button class="btn ghost sm" style="padding:6px 12px;font-size:13px" data-action="fl-lib">▶ Guided stretch</button></div>`
+      :`<div class="eyebrow" style="margin:16px 0 8px;color:var(--brass)">${secName(en.sec)||esc(en.sec)}</div>`;
     last=secKey(en);return h+entryHTML(en,ei);}).join('');})()}
   <button class="btn ghost" data-action="add-ex" style="margin-top:2px">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     Add exercise</button>
+  ${!a.editing&&!a.past?(()=>{const r=getFlow(cooldownFor(a.type));
+    return `<button class="card tap flrow" style="margin:12px 0 0" data-action="fl-open" data-id="${r.id}">${figThumb(getPose('child'))}
+      <div style="flex:1;min-width:0"><div class="eyebrow" style="color:var(--good)">Guided cooldown</div>
+      <div style="font-weight:700">${esc(r.name)}</div><div class="tiny muted num">${flowMinStr(flowSecs(r))} · timer + voice · more routines inside</div></div>
+      <div style="color:var(--brass);font-weight:800">→</div></button>`;})():''}
   <div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:6px">Notes</div>
     <textarea data-field="wnotes" rows="3" placeholder="How did it go? Energy, tweaks, aches, PRs…">${esc(a.notes||'')}</textarea></div>`;
 }
@@ -1174,15 +1250,18 @@ function viewHistory(){
   const wByDay={},pByDay={};
   for(const w of state.workouts){const k=dkey(w.date);(wByDay[k]=wByDay[k]||[]).push(w);}
   for(const p of state.planned){const k=dkey(p.date);(pByDay[k]=pByDay[k]||[]).push(p);}
+  const fByDay={};for(const f of state.flowLog){const k=dkey(f.date);(fByDay[k]=fByDay[k]||[]).push(f);}
   const tkey=dkey(new Date());
   let cells='';
   for(let i=0;i<lead;i++)cells+='<div></div>';
   for(let d=1;d<=days;d++){
     const k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-    cells+=`<button class="cday ${k===tkey?'today':''} ${wByDay[k]?'has':''}" data-action="cal-day" data-date="${k}">
-      <span>${d}</span><span class="dots">${wByDay[k]?'<i class="dot"></i>':''}${pByDay[k]?'<i class="dot plan"></i>':''}</span></button>`;
+    cells+=`<button class="cday ${k===tkey?'today':''} ${wByDay[k]||fByDay[k]?'has':''}" data-action="cal-day" data-date="${k}">
+      <span>${d}</span><span class="dots">${wByDay[k]?'<i class="dot"></i>':''}${fByDay[k]?'<i class="dot flow"></i>':''}${pByDay[k]?'<i class="dot plan"></i>':''}</span></button>`;
   }
   const monthWs=sortedWorkouts().filter(w=>{const dt=new Date(w.date);return dt.getFullYear()===y&&dt.getMonth()===m;});
+  const monthFs=state.flowLog.filter(f=>{const dt=new Date(f.date);return dt.getFullYear()===y&&dt.getMonth()===m;})
+    .sort((a,c)=>c.date<a.date?-1:1);
   const chev=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d?'M9 5l7 7-7 7':'M15 5l-7 7 7 7'}"/></svg>`;
   return `
   <div class="hrow"><div><div class="eyebrow">${state.workouts.length} workout${state.workouts.length===1?'':'s'} logged</div><h1 class="display">History</h1></div></div>
@@ -1196,24 +1275,28 @@ function viewHistory(){
     <div class="calgrid">${cells}</div>
     <div class="tiny muted" style="margin-top:10px;display:flex;gap:16px;align-items:center">
       <span class="row" style="gap:6px"><i class="dot"></i>logged</span>
+      <span class="row" style="gap:6px"><i class="dot flow"></i>stretch</span>
       <span class="row" style="gap:6px"><i class="dot plan"></i>planned</span></div>
   </div>
   <div class="eyebrow" style="margin:16px 0 8px">Workouts in ${label}</div>
-  ${monthWs.length?monthWs.map(workoutCard).join(''):`<div class="empty">Nothing logged in ${label}. Tap a day to plan or back-fill a workout.</div>`}`;
+  ${monthWs.length?monthWs.map(workoutCard).join(''):monthFs.length?'<p class="tiny muted" style="margin:0">No lifting workouts yet this month.</p>':`<div class="empty">Nothing logged in ${label}. Tap a day to plan or back-fill a workout.</div>`}
+  ${monthFs.length?`<div class="eyebrow" style="margin:16px 0 8px">Stretch &amp; yoga in ${label}</div>${monthFs.map(flowCard).join('')}`:''}`;
 }
 function dayHTML(k){
   const ws=sortedWorkouts().filter(w=>dkey(w.date)===k);
   const ps=state.planned.filter(p=>dkey(p.date)===k);
+  const fs=state.flowLog.filter(f=>dkey(f.date)===k);
   const dt=new Date(k+'T12:00:00');
   const isPast=k<=dkey(new Date());
   return `<div class="grab"></div>
     <h2 class="display" style="margin:0 0 14px">${dt.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
     ${ws.map(workoutCard).join('')}
+    ${fs.map(flowCard).join('')}
     ${ps.map(p=>`<button class="card tap spread" style="width:100%;text-align:left;padding:12px 14px" data-action="plan-open" data-id="${p.id}">
       <div><div style="font-weight:700">${esc(p.name)}</div>
         <div class="tiny muted num">planned · ${planCount(p)} exercise${planCount(p)===1?'':'s'}</div></div>
       <div style="color:var(--brass);font-weight:800">View →</div></button>`).join('')}
-    ${!ws.length&&!ps.length?'<div class="empty" style="padding:20px">Nothing on this day yet.</div>':''}
+    ${!ws.length&&!ps.length&&!fs.length?'<div class="empty" style="padding:20px">Nothing on this day yet.</div>':''}
     <button class="btn ghost" style="margin-top:6px" data-action="day-log" data-date="${k}">${isPast?'Log a workout for this day':'Plan a workout for this day'}</button>
     ${(!isPast&&state.templates.length)?`<div class="eyebrow" style="margin:16px 0 8px">Or use a saved workout</div>
       ${state.templates.map(t=>`<button class="card tap spread" style="width:100%;text-align:left;padding:12px 14px" data-action="tpl-sched-day" data-id="${t.id}" data-date="${k}">
@@ -1590,6 +1673,12 @@ function coachReport(days){
     L.push(bw.map(x=>dkey(x.date)+': '+fmtW(x.w)).join('  \n'));
     L.push('');
   }
+  const fl=state.flowLog.filter(f=>new Date(f.date).getTime()>=cutoff).sort((a,b)=>a.date<b.date?-1:1);
+  if(fl.length){
+    L.push('## Stretch & yoga sessions');
+    for(const f of fl)L.push('- '+dkey(f.date)+': '+f.name+' — '+Math.max(1,Math.round(f.dur/60))+' min, '+f.n+(f.n<f.of?' of '+f.of:'')+' poses held');
+    L.push('');
+  }
   if(!ws.length){L.push('## Workouts');L.push('No workouts logged in this range.');return L.join('\n');}
   // per-exercise progression within range, measured in the unit that exercise is actually trained in
   const prog={};
@@ -1677,8 +1766,10 @@ function settingsHTML(){
       <div class="seg"><button class="${state.settings.notify?'on':''}" data-action="notify" data-id="on">On</button>
       <button class="${!state.settings.notify?'on':''}" data-action="notify" data-id="off">Off</button></div>
       <p class="tiny muted" style="margin:8px 0 0">Shows a notification while a workout is running with the elapsed time and any active timer, and alerts you when a rest or EMOM interval ends. Android only — iOS does not allow it.</p></div>
+    <div class="eyebrow" style="margin:16px 0 8px">Stretch &amp; Yoga player</div>
+    ${flowPrefsHTML()}
     <div class="card"><div class="eyebrow" style="margin-bottom:8px">Your data</div>
-      <p class="tiny muted" style="margin:0 0 10px">${state.workouts.length} workouts · ${state.templates.length} saved workouts · ${state.bodyweight.length} body-weight entries · ${state.custom.length} custom exercises. Data lives in this browser — export a backup to move devices.</p>
+      <p class="tiny muted" style="margin:0 0 10px">${state.workouts.length} workouts · ${state.templates.length} saved workouts · ${state.bodyweight.length} body-weight entries · ${state.flowLog.length} stretch session${state.flowLog.length===1?'':'s'} · ${state.custom.length} custom exercises. Data lives in this browser — export a backup to move devices.</p>
       <div class="stack">
         <button class="btn ghost sm" data-action="coach-export">Share Training Log</button>
         <button class="btn ghost sm" data-action="export">Export backup (.json)</button>
@@ -1813,7 +1904,7 @@ async function keepAwake(on){
   }catch(_){/* denied or unsupported — not worth surfacing */}
 }
 document.addEventListener('visibilitychange',()=>{ // locks drop when backgrounded; take it back
-  if(document.visibilityState==='visible'&&state.active&&UI.mode==='workout')keepAwake(true);
+  if(document.visibilityState==='visible'&&((state.active&&UI.mode==='workout')||FL.open))keepAwake(true);
 });
 async function askNotify(){
   if(!('Notification' in window))return false;
@@ -2195,9 +2286,639 @@ function importFile(e){
   rd.readAsText(f);
 }
 
+/* ============ stretch & yoga: pose figures ============
+   Each pose is two keyframes of a jointed figure: A (setting up) and B (in the stretch).
+   Angles are absolute, in degrees: 0 points right (the way the figure faces), 90 points up.
+   fv = seen from the front (both sides drawn alike), top = seen from above (no floor).
+   anc = the joint that stays planted while the figure moves between A and B. */
+const FG={T:40,N:6,R:8,TH:30,SH:30,FT:8,UA:22,FA:20,SW:9,HW:5,W:220,H:170,FLOOR:156,SW_:7};
+const FIG_STAND={t:90,c:0,l1:[-90,-90],l2:[-90,-90],a1:[-90,-90],a2:[-90,-90]};
+const figRad=d=>d*Math.PI/180;
+const figAt=(p,a,L)=>({x:p.x+L*Math.cos(figRad(a)),y:p.y+L*Math.sin(figRad(a))});
+function figPts(f,fv){
+  const H={x:0,y:0},S=figAt(H,f.t,FG.T),C=figAt(S,f.h!=null?f.h:f.t,FG.N+FG.R);
+  const off=(base,a,w)=>fv?figAt(base,a,w):base;
+  const leg=(l,side)=>{const hp=off(H,f.t+(side?-90:90),FG.HW);const K=figAt(hp,l[0],FG.TH),A=figAt(K,l[1],FG.SH);
+    const fa=l[2]!=null?l[2]:(fv?(side?0:180):l[1]+90);return[hp,K,A,figAt(A,fa,fv?5:FG.FT)];};
+  const arm=(a,side)=>{const sp=off(S,f.t+(side?-90:90),FG.SW);const E=figAt(sp,a[0],FG.UA);return[sp,E,figAt(E,a[1],FG.FA)];};
+  const P={H,S,C,l1:leg(f.l1,1),l2:leg(f.l2,0),a1:arm(f.a1,1),a2:arm(f.a2,0)};
+  P.named={hip:H,sh:S,head:C,k1:P.l1[1],f1:P.l1[2],t1:P.l1[3],k2:P.l2[1],f2:P.l2[2],t2:P.l2[3],
+    e1:P.a1[1],w1:P.a1[2],e2:P.a2[1],w2:P.a2[2]};
+  return P;
+}
+function figLerp(A,B,u){
+  const o={};for(const k in B){const a=A[k],b=B[k];
+    if(Array.isArray(b))o[k]=b.map((v,i)=>{const av=a&&a[i]!=null?a[i]:v;return v==null?undefined:av+(v-av)*u;});
+    else if(typeof b==='number')o[k]=(a!=null?a:b)+(b-(a!=null?a:b))*u;
+    else o[k]=b;}
+  return o;
+}
+function figBounds(P){
+  const pts=[P.H,P.S,...P.l1,...P.l2,...P.a1,...P.a2];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const p of pts){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}
+  const r=FG.SW_/2;
+  return{x0:Math.min(x0-r,P.C.x-FG.R),x1:Math.max(x1+r,P.C.x+FG.R),y0:Math.min(y0-r,P.C.y-FG.R),y1:Math.max(y1+r,P.C.y+FG.R)};
+}
+function figPrep(p){ // fill keyframes and fix where the anchor joint sits on screen
+  if(p._pl)return p._pl;
+  p.A=Object.assign({},FIG_STAND,p.A);p.B=Object.assign({},p.A,p.B);
+  const P=figPts(p.B,p.fv),b=figBounds(P),an=P.named[p.anc||'hip'];
+  const ox=FG.W/2-(b.x0+b.x1)/2, oy=p.top?FG.H/2+(b.y0+b.y1)/2:FG.FLOOR+b.y0;
+  p._pl={ax:ox+an.x,ay:oy-an.y};
+  return p._pl;
+}
+function figSVG(p,u,mirror){
+  const pl=figPrep(p),f=figLerp(p.A,p.B,u),P=figPts(f,p.fv),an=P.named[p.anc||'hip'];
+  const ox=pl.ax-an.x,oy=pl.ay+an.y,X=v=>(ox+v.x).toFixed(1),Y=v=>(oy-v.y).toFixed(1);
+  const near='#F5A524',far=p.fv?near:'#9A6A1C';
+  const line=(pts,c)=>`<polyline points="${pts.map(q=>X(q)+','+Y(q)).join(' ')}" stroke="${c}"/>`;
+  const S=P.S,H=P.H,mx=(H.x+S.x)/2,my=(H.y+S.y)/2,pa=figRad(f.t+90),cc=(f.c||0)*2;
+  const cx=mx+cc*Math.cos(pa),cy=my+cc*Math.sin(pa);
+  let g='';
+  if(!p.top)g+=`<line x1="8" x2="${FG.W-8}" y1="${FG.FLOOR+2}" y2="${FG.FLOOR+2}" stroke="#262C33" stroke-width="3"/>`;
+  if(p.wall){const PB=figPts(p.B,p.fv),wx=Math.max(PB.a1[2].x,PB.a2[2].x)+FG.SW_/2+1;
+    g+=`<line x1="${(pl.ax-PB.named[p.anc||'hip'].x+wx).toFixed(1)}" x2="${(pl.ax-PB.named[p.anc||'hip'].x+wx).toFixed(1)}" y1="20" y2="${FG.FLOOR+2}" stroke="#262C33" stroke-width="4"/>`;}
+  g+=`<g fill="none" stroke-width="${FG.SW_}" stroke-linecap="round" stroke-linejoin="round">`;
+  if(p.top)g+=`<rect x="${FG.W/2-38}" y="6" width="76" height="${FG.H-12}" rx="10" fill="#171B20" stroke="#262C33" stroke-width="2"/>`;
+  g+=line(P.a2,far)+line(P.l2,far);
+  if(p.fv)g+=line([P.l1[0],P.l2[0]],near)+line([P.a1[0],P.a2[0]],near);
+  g+=`<path d="M${X(H)},${Y(H)} Q${(ox+cx).toFixed(1)},${(oy-cy).toFixed(1)} ${X(S)},${Y(S)}" stroke="${near}" stroke-width="${FG.SW_+2}"/>`;
+  g+=`<line x1="${X(S)}" y1="${Y(S)}" x2="${X(P.C)}" y2="${Y(P.C)}" stroke="${near}"/>`;
+  g+=line(P.l1,near)+line(P.a1,near)+'</g>';
+  g+=`<circle cx="${X(P.C)}" cy="${Y(P.C)}" r="${FG.R}" fill="${near}"/>`;
+  return mirror?`<g transform="translate(${FG.W},0) scale(-1,1)">${g}</g>`:g;
+}
+
+/* ============ pose library ============ */
+const POSES=[
+ {id:'easy-seat',name:'Easy Seat',area:['Breath'],s:45,fv:1,flow:1,
+  cue:'Sit cross-legged and tall. Rest your hands on your knees, close your eyes, and take slow, full breaths.',
+  A:{t:90,l1:[20,192],l2:[160,-12],a1:[-60,-40],a2:[-120,-140],h:90},B:{t:90,c:-1.5,h:96}},
+ {id:'mountain',name:'Mountain Pose',area:['Full body'],s:30,fv:1,anc:'f1',
+  cue:'Stand tall with your feet hip-width apart. Sweep your arms overhead and lengthen through your whole spine.',
+  A:{a1:[-84,-86],a2:[-96,-94]},B:{a1:[70,82],a2:[110,98]}},
+ {id:'fwd-fold',name:'Standing Forward Fold',area:['Hamstrings','Back'],s:40,anc:'f1',
+  cue:'Hinge at your hips and let your upper body hang. Keep a soft bend in your knees and relax your neck.',
+  A:{l2:[-92,-90]},B:{t:-60,h:-72,c:2,l1:[-80,-92],l2:[-82,-92],a1:[-92,-92],a2:[-96,-96]}},
+ {id:'quad',name:'Standing Quad Stretch',area:['Quads','Hips'],s:30,sides:1,anc:'f2',
+  cue:'Stand on one leg and pull your other heel toward your glute. Keep your knees together and your hips square.',
+  A:{a2:[-60,-20]},B:{l1:[-95,95,190],a1:[-108,-112],a2:[-20,0]}},
+ {id:'calf',name:'Calf Stretch at Wall',area:['Calves'],s:30,sides:1,anc:'t2',wall:1,
+  cue:'Hands on the wall, step one foot back. Press that heel into the floor and keep the back leg straight.',
+  A:{t:85,l1:[-70,-98],l2:[-108,-108,-20],a1:[5,0],a2:[0,-5]},B:{t:72,l1:[-55,-100],l2:[-116,-116,0],a1:[12,8],a2:[8,4]}},
+ {id:'low-lunge',name:'Low Lunge',area:['Hips','Quads'],s:40,sides:1,anc:'f1',
+  cue:'Front knee over your ankle, back knee down. Sink your hips forward and lift your arms to open the front of the hip.',
+  A:{l1:[10,-90],l2:[-124,180,180],a1:[-55,-80],a2:[-60,-85]},B:{t:96,l1:[0,-80],l2:[-100,180,180],a1:[100,98],a2:[104,102],h:100}},
+ {id:'half-split',name:'Half Split',area:['Hamstrings'],s:40,sides:1,anc:'k2',
+  cue:'From a low lunge, shift your hips back over your back knee. Straighten the front leg, flex the toes, and fold forward.',
+  A:{l1:[0,-82],l2:[-104,180,180],a1:[-80,-85],a2:[-85,-90]},B:{t:40,c:3,h:30,l1:[-28,-28,62],l2:[-90,180,180],a1:[-75,-80],a2:[-80,-85]}},
+ {id:'pigeon',name:'Pigeon Pose',area:['Hips','Glutes'],s:60,sides:1,anc:'hip',
+  cue:'Front shin angled across the mat, back leg long behind you. Square your hips, then fold forward over the front leg.',
+  A:{t:60,h:55,l1:[-12,172,180],l2:[183,180,180],a1:[-75,-85],a2:[-72,-82]},B:{t:16,h:8,c:2,a1:[-16,-10],a2:[-12,-8]}},
+ {id:'figure-four',name:'Figure-Four Stretch',area:['Glutes','Hips'],s:45,sides:1,anc:'sh',
+  cue:'Lying on your back, cross one ankle over the other knee. Pull the bottom thigh toward your chest.',
+  A:{t:180,h:180,l1:[55,-55],l2:[60,-60],a1:[-5,0],a2:[-8,-2]},B:{l1:[35,155,70],l2:[95,0],a1:[24,18],a2:[22,16]}},
+ {id:'butterfly',name:'Butterfly Stretch',area:['Hips','Groin'],s:45,fv:1,anc:'hip',
+  cue:'Sit tall with the soles of your feet together. Hold your feet and let your knees fall toward the floor.',
+  A:{t:90,l1:[28,203],l2:[152,-23],a1:[-78,-95],a2:[-102,-85]},B:{t:90,l1:[-4,186],l2:[184,-6],a1:[-82,-96],a2:[-98,-84]}},
+ {id:'chest',name:'Chest Opener',area:['Chest','Shoulders'],s:30,anc:'f1',
+  cue:'Clasp your hands behind your back. Draw your shoulder blades together and lift your chest.',
+  A:{a1:[-100,-110],a2:[-102,-112]},B:{t:94,h:100,a1:[-125,-135],a2:[-128,-138]}},
+ {id:'upper-back',name:'Upper Back Stretch',area:['Back','Shoulders'],s:30,anc:'f1',
+  cue:'Clasp your hands in front of you and push them away. Round your upper back and drop your chin.',
+  A:{a1:[-40,-10],a2:[-45,-15]},B:{t:86,c:6,h:55,a1:[-5,0],a2:[-8,-3]}},
+ {id:'cross-body',name:'Cross-Body Shoulder Stretch',area:['Shoulders'],s:30,sides:1,fv:1,anc:'f1',
+  cue:'Bring one arm straight across your chest. Hook it with your other forearm and pull gently.',
+  A:{a1:[-86,-88],a2:[-94,-92]},B:{a1:[180,178],a2:[-75,58]}},
+ {id:'triceps',name:'Overhead Triceps Stretch',area:['Shoulders','Triceps'],s:30,sides:1,fv:1,anc:'f1',
+  cue:'Reach one arm up, bend the elbow, and drop your hand behind your head. Use the other hand to ease the elbow back.',
+  A:{a1:[-86,-88],a2:[-94,-92]},B:{a1:[102,-105],a2:[72,15]}},
+ {id:'neck',name:'Neck Side Stretch',area:['Neck'],s:20,sides:1,fv:1,anc:'f1',
+  cue:'Let one ear fall toward your shoulder. Keep both shoulders down and breathe into the side of your neck.',
+  A:{a1:[-86,-88],a2:[-94,-92]},B:{h:135,a1:[-84,-86],a2:[-96,-94]}},
+ {id:'side-bend',name:'Standing Side Bend',area:['Core','Back'],s:25,sides:1,fv:1,anc:'f1',
+  cue:'Reach both arms overhead, then lean to one side. Keep your hips steady and breathe into your ribs.',
+  A:{a1:[92,92],a2:[88,88]},B:{t:72,c:-5,h:62,a1:[-80,-95],a2:[62,32],l1:[-84,-86],l2:[-96,-94]}},
+ {id:'child',name:"Child's Pose",area:['Back','Hips'],s:45,anc:'k1',
+  cue:'Knees wide, sit back toward your heels. Walk your hands forward and rest your forehead down.',
+  A:{t:80,l1:[-35,180,180],l2:[-38,180,180],a1:[-90,-80],a2:[-92,-82]},B:{t:-8,h:-25,c:3,a1:[-18,-3],a2:[-16,-1]}},
+ {id:'cat-cow',name:'Cat–Cow',area:['Back','Core'],s:45,flow:1,anc:'w1',
+  cue:'On hands and knees, inhale to drop your belly and look up. Exhale to round your back and tuck your chin. Keep it flowing with your breath.',
+  A:{t:17,c:-6,h:45,l1:[-90,180,180],l2:[-92,180,180],a1:[-90,-90],a2:[-92,-92]},B:{c:9,h:-60}},
+ {id:'down-dog',name:'Downward Dog',area:['Hamstrings','Calves','Shoulders'],s:40,anc:'w1',
+  cue:'Hands and feet on the floor, lift your hips high. Press your chest toward your thighs and your heels toward the floor.',
+  A:{t:25,h:20,l1:[205,205,-70],l2:[203,203,-70],a1:[-90,-90],a2:[-92,-92]},B:{t:-45,h:-60,l1:[-102,-102,-10],l2:[-104,-104,-10],a1:[-48,-48],a2:[-50,-50]}},
+ {id:'plank',name:'Plank',area:['Core'],s:30,anc:'w1',
+  cue:'Hands under your shoulders, body in one straight line. Brace your core and keep breathing.',
+  A:{t:20,h:10,l1:[-90,180,180],l2:[-92,180,180],a1:[-90,-90],a2:[-92,-92]},B:{t:25,h:22,l1:[205,205,-70],l2:[203,203,-70]}},
+ {id:'cobra',name:'Cobra',area:['Back','Core'],s:30,anc:'hip',
+  cue:'Lying face down, hands under your shoulders. Press up gently to lift your chest, keeping your hips down.',
+  A:{t:3,h:5,l1:[180,180,180],l2:[182,182,182],a1:[-170,-10],a2:[-168,-12]},B:{t:45,h:62,c:-3,a1:[-132,-50],a2:[-130,-48]}},
+ {id:'chair',name:'Chair Pose',area:['Quads','Glutes'],s:30,anc:'f1',
+  cue:'Sit your hips back as if into a chair, weight in your heels. Reach your arms up alongside your ears.',
+  A:{},B:{t:62,h:66,l1:[-28,-108],l2:[-30,-110],a1:[70,70],a2:[74,74]}},
+ {id:'warrior-1',name:'Warrior I',area:['Hips','Quads'],s:40,sides:1,anc:'t1',
+  cue:'Step one foot back into a long stance. Bend the front knee, keep the back leg strong, and reach your arms overhead.',
+  A:{l1:[-48,-90],l2:[-120,-120,-150]},B:{l1:[-22,-90],l2:[-136,-136,-170],a1:[96,96],a2:[100,100],h:98}},
+ {id:'warrior-2',name:'Warrior II',area:['Hips','Quads'],s:40,sides:1,fv:1,anc:'t2',
+  cue:'Wide stance, front knee bent over the ankle. Stretch your arms out long and gaze past your front hand.',
+  A:{l1:[-58,-58],l2:[-122,-122],a1:[-80,-80],a2:[-100,-100]},B:{l1:[-28,-90],l2:[-136,-136],a1:[0,0],a2:[180,180]}},
+ {id:'triangle',name:'Triangle Pose',area:['Hamstrings','Core'],s:40,sides:1,fv:1,anc:'t2',
+  cue:'Legs wide and straight. Reach forward over your front leg, lower that hand to your shin, and lift the other arm high.',
+  A:{l1:[-58,-58],l2:[-122,-122],a1:[0,0],a2:[180,180]},B:{t:35,h:50,a1:[-90,-90],a2:[90,90]}},
+ {id:'tree',name:'Tree Pose',area:['Balance','Hips'],s:30,sides:1,fv:1,anc:'f2',
+  cue:'Stand on one leg and place the other foot on your calf or inner thigh. Press your palms together overhead.',
+  A:{a1:[-84,-86],a2:[-96,-94]},B:{l1:[-28,188],a1:[78,128],a2:[102,52]}},
+ {id:'boat',name:'Boat Pose',area:['Core'],s:20,anc:'hip',
+  cue:'Balance on your sit bones, lean back, and lift your legs. Reach your arms forward and keep your chest open.',
+  A:{t:100,l1:[48,-62],l2:[50,-60],a1:[-115,-100],a2:[-118,-102]},B:{t:122,h:112,l1:[46,40],l2:[48,42],a1:[8,6],a2:[6,4]}},
+ {id:'bridge',name:'Bridge Pose',area:['Glutes','Back'],s:30,anc:'sh',
+  cue:'Lying on your back with knees bent, press through your feet and lift your hips. Keep your knees in line with your hips.',
+  A:{t:180,h:180,l1:[52,-52],l2:[55,-55],a1:[-2,0],a2:[-4,-2]},B:{t:220,h:180,l1:[0,-121],l2:[2,-119]}},
+ {id:'seated-fold',name:'Seated Forward Fold',area:['Hamstrings','Back'],s:45,anc:'hip',
+  cue:'Sit with your legs straight out. Inhale to lengthen your spine, exhale to fold forward from your hips.',
+  A:{t:94,l1:[0,0,90],l2:[2,2,92],a1:[95,95],a2:[98,98]},B:{t:28,h:20,c:3,a1:[-12,-16],a2:[-10,-14]}},
+ {id:'lying-hams',name:'Lying Hamstring Stretch',area:['Hamstrings'],s:30,sides:1,anc:'sh',
+  cue:'Lying on your back, lift one straight leg. Hold behind your thigh or calf and gently draw it toward you.',
+  A:{t:180,h:180,l1:[55,-55],l2:[0,0,90],a1:[-3,0],a2:[-5,-2]},B:{l1:[92,92,0],a1:[40,30],a2:[42,32]}},
+ {id:'knees-chest',name:'Knees to Chest',area:['Back','Glutes'],s:30,anc:'sh',
+  cue:'Lying on your back, hug both knees into your chest. Let your lower back sink into the floor.',
+  A:{t:180,h:180,l1:[55,-55],l2:[58,-58],a1:[-3,0],a2:[-5,-2]},B:{l1:[138,-22],l2:[140,-20],a1:[58,30],a2:[60,32]}},
+ {id:'happy-baby',name:'Happy Baby',area:['Hips','Back'],s:40,anc:'sh',
+  cue:'On your back, draw your knees toward your armpits. Hold the outsides of your feet with the soles facing up.',
+  A:{t:180,h:180,l1:[138,-22],l2:[140,-20],a1:[58,30],a2:[60,32]},B:{l1:[158,90,0],l2:[160,92,2],a1:[80,66],a2:[82,68]}},
+ {id:'supine-twist',name:'Supine Twist',area:['Back','Hips'],s:40,sides:1,top:1,fv:1,anc:'sh',
+  cue:'Lying on your back with arms out wide, let both knees fall to one side. Keep your shoulders heavy on the floor.',
+  A:{t:90,l1:[-86,-88,-90],l2:[-94,-92,-90],a1:[0,0],a2:[180,180]},B:{h:100,l1:[-22,-95,-95],l2:[-36,-102,-102]}},
+ {id:'savasana',name:'Corpse Pose',area:['Rest'],s:120,anc:'sh',
+  cue:'Lie flat and let your whole body go heavy. Breathe naturally and rest.',
+  A:{t:180,h:180,l1:[0,0,90],l2:[2,2,92],a1:[-6,0],a2:[-8,-2]},B:{c:1.5}},
+];
+/* ============ stretch & yoga: routines ============ */
+/* items are [poseId, seconds]; a two-sided pose runs that long on each side */
+const ROUTINES=[
+ {id:'r-cooldown',name:'Post-Lift Cooldown',d:'Whole-body reset after any lifting session.',
+  items:[['child',45],['cat-cow',40],['down-dog',30],['low-lunge',30],['lying-hams',30],['figure-four',30],
+    ['cross-body',30],['chest',30],['knees-chest',30]]},
+ {id:'r-lower',name:'Lower Body Release',d:'After leg day: quads, hamstrings, hips, glutes and calves.',
+  items:[['quad',30],['calf',30],['low-lunge',40],['half-split',40],['pigeon',45],['butterfly',45],
+    ['figure-four',30],['knees-chest',30]]},
+ {id:'r-upper',name:'Upper Body Release',d:'After push, pull or arm days: neck, shoulders, chest and back.',
+  items:[['neck',20],['cross-body',30],['triceps',30],['chest',30],['upper-back',30],['side-bend',20],
+    ['child',45],['cat-cow',40],['cobra',20]]},
+ {id:'r-hips',name:'Hips & Low Back',d:'Unwind tight hips and a stiff lower back.',
+  items:[['cat-cow',60],['child',45],['low-lunge',45],['pigeon',60],['butterfly',60],['figure-four',45],
+    ['happy-baby',40],['supine-twist',40],['knees-chest',30]]},
+ {id:'r-morning',name:'Morning Wake-Up Flow',d:'Gentle standing flow to get moving.',
+  items:[['easy-seat',45],['cat-cow',45],['down-dog',30],['fwd-fold',30],['mountain',20],['side-bend',20],
+    ['chair',20],['warrior-1',30],['warrior-2',30],['tree',30],['child',30]]},
+ {id:'r-yoga',name:'Full Yoga Flow',d:'A complete practice: warm up, standing poses, balance, core, floor work and rest.',
+  items:[['easy-seat',60],['cat-cow',60],['child',45],['down-dog',45],['plank',20],['cobra',20],['down-dog',30],
+    ['fwd-fold',30],['mountain',30],['chair',30],['warrior-1',45],['warrior-2',45],['triangle',45],['tree',30],
+    ['boat',20],['bridge',30],['half-split',45],['pigeon',60],['seated-fold',60],['butterfly',45],
+    ['supine-twist',45],['happy-baby',45],['savasana',180]]},
+ {id:'r-bedtime',name:'Wind-Down',d:'Slow floor stretches to relax before bed.',
+  items:[['easy-seat',60],['neck',30],['cat-cow',45],['child',60],['seated-fold',45],['butterfly',45],
+    ['supine-twist',45],['happy-baby',45],['lying-hams',30],['savasana',120]]},
+];
+const POSE_AREAS=['Hips','Hamstrings','Quads','Glutes','Calves','Back','Shoulders','Chest','Neck','Core','Balance','Breath','Rest'];
+const getPose=id=>POSES.find(p=>p.id===id);
+const allFlows=()=>ROUTINES.concat(state.flows);
+const getFlow=id=>allFlows().find(r=>r.id===id);
+const flowItems=r=>(r.items||[]).map(x=>Array.isArray(x)?{p:x[0],s:x[1]}:x).filter(x=>getPose(x.p));
+const flowGap=()=>state.settings.flowGap||10;
+const flowAuto=()=>state.settings.flowAuto!==false;
+const flowVoiceOn=()=>state.settings.flowVoice!==false;
+function flowSteps(r){ // two-sided poses become two steps
+  const out=[];
+  for(const it of flowItems(r)){const p=getPose(it.p);
+    if(p.sides){out.push({p,s:it.s,side:'Right side'});out.push({p,s:it.s,side:'Left side',mirror:1,second:1});}
+    else out.push({p,s:it.s});}
+  return out;
+}
+function flowSecs(r){const st=flowSteps(r);
+  return st.reduce((a,x)=>a+x.s,0)+(flowAuto()?flowGap()*Math.max(0,st.length-1):0);}
+const flowMinStr=sec=>'~'+Math.max(1,Math.round(sec/60))+' min';
+function cooldownFor(type){
+  if(type==='lower')return 'r-lower';
+  if(['upper','push','pull','arms'].includes(type))return 'r-upper';
+  return 'r-cooldown';
+}
+const figThumb=(p,mirror)=>`<svg class="flthumb" viewBox="0 0 ${FG.W} ${FG.H}" aria-hidden="true">${figSVG(p,1,mirror)}</svg>`;
+
+/* ============ stretch & yoga: voice + sound ============ */
+let flVoice=null,flAudio=null;
+function flPickVoice(){
+  if(!('speechSynthesis' in window))return null;
+  if(flVoice)return flVoice;
+  const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+  const pref=['Samantha','Google US English','Karen','Daniel','Moira','Serena','Aria','Jenny'];
+  flVoice=pref.map(n=>vs.find(v=>v.name.includes(n))).find(Boolean)
+    ||vs.find(v=>v.localService&&/en[-_]US/i.test(v.lang))||vs.find(v=>v.localService)||vs[0]||null;
+  return flVoice;
+}
+if('speechSynthesis' in window)speechSynthesis.addEventListener('voiceschanged',()=>{flVoice=null;});
+function flSay(txt){
+  if(!flowVoiceOn()||!('speechSynthesis' in window))return;
+  try{speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(txt),v=flPickVoice();
+    if(v){u.voice=v;u.lang=v.lang;}else u.lang='en-US';
+    u.rate=.95;u.pitch=1;speechSynthesis.speak(u);}catch(_){}
+}
+function flHush(){try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(_){}}
+function flUnlock(){ // iOS only lets audio and speech start from a tap, so prime both on the first one
+  try{if(!flAudio){const AC=window.AudioContext||window.webkitAudioContext;if(AC)flAudio=new AC();}
+    if(flAudio&&flAudio.state==='suspended')flAudio.resume();}catch(_){}
+  try{if('speechSynthesis' in window&&!flUnlock.done){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);flUnlock.done=1;}}catch(_){}
+}
+function flTone(freq,dur,delay,vol){
+  if(!flAudio)return;
+  try{const t=flAudio.currentTime+(delay||0),o=flAudio.createOscillator(),g=flAudio.createGain();
+    o.type='sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.18,t+.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g);g.connect(flAudio.destination);o.start(t);o.stop(t+dur+.02);}catch(_){}
+}
+const flTick=()=>flTone(660,.09,0,.12);
+const flGo=()=>{flTone(880,.18,0,.2);buzz(60);};
+const flChime=()=>{flTone(660,.22,0,.18);flTone(990,.35,.16,.18);buzz([120,60,120]);};
+
+/* ============ stretch & yoga: player ============ */
+const FL={open:false,r:null,steps:[],i:0,ph:'ready',end:0,left:0,dur:0,t0:0,ph0:0,held:0,done:0,
+  ctx:null,said:null,raf:0,u:1,saved:false};
+function flAnnounce(st,lead){
+  const nm=st.p.name+(st.side?', '+st.side.toLowerCase():'');
+  if(st.second&&lead==='prep')return 'Switch sides. '+st.side+'.';
+  return (lead?lead+' ':'')+nm+'. '+(st.second?'':st.p.cue);
+}
+function flowStart(id,ctx){
+  const r=getFlow(id); if(!r)return;
+  const steps=flowSteps(r); if(!steps.length){toast('This routine has no poses');return;}
+  flUnlock();closeSheet();
+  Object.assign(FL,{open:true,r,steps,i:0,ph:'ready',end:0,left:0,dur:steps[0].s,t0:Date.now(),ph0:Date.now(),
+    held:0,done:0,ctx:ctx||(state.active&&UI.mode==='workout'?'workout':'home'),said:{},saved:false,u:0,uFrom:0,annFor:0});
+  document.body.classList.add('flowing');
+  $('#flow').hidden=false;flowRender();keepAwake(true);
+  flSay(flAnnounce(steps[0],'First up:')+' Tap the timer when you are ready.');
+  cancelAnimationFrame(FL.raf);FL.raf=requestAnimationFrame(flowFrame);
+}
+function flowClose(){
+  FL.open=false;flHush();cancelAnimationFrame(FL.raf);
+  $('#flow').hidden=true;$('#flow').innerHTML='';document.body.classList.remove('flowing');
+  keepAwake(!!state.active&&UI.mode==='workout');render();
+}
+function flowStep(){return FL.steps[FL.i];}
+function flowHold(){
+  const st=flowStep();FL.ph='hold';FL.dur=st.s;FL.end=Date.now()+st.s*1000;FL.ph0=Date.now();FL.said={};
+  flGo();
+  if(FL.annFor!==FL.i){flSay(flAnnounce(st));FL.annFor=FL.i;}
+  flowRender();
+}
+function flowPrep(){
+  const st=flowStep();FL.ph='prep';FL.dur=flowGap();FL.end=Date.now()+FL.dur*1000;FL.ph0=Date.now();FL.said={};
+  FL.annFor=FL.i;flSay(flAnnounce(st,'Next:'));flowRender();
+}
+function flowReady(speak){
+  const st=flowStep();FL.ph='ready';FL.dur=st.s;FL.end=0;FL.ph0=Date.now();
+  if(speak){flSay(flAnnounce(st,'Next:')+' Tap the timer when you are ready.');FL.annFor=FL.i;}
+  flowRender();
+}
+function flowStepDone(){
+  FL.done++;FL.held+=FL.dur;flChime();
+  if(FL.i>=FL.steps.length-1){flowFinish();return;}
+  FL.i++;
+  if(flowAuto())flowPrep(); else flowReady(true);
+}
+function flowFinish(){
+  FL.ph='done';flSay('Session complete. Nice work.');flowLogSave();flowRender();
+}
+function flowLogSave(){
+  if(FL.saved||!FL.done)return;
+  FL.saved=true;
+  const sec=Math.round((Date.now()-FL.t0)/1000);
+  state.flowLog.push({id:'s'+Date.now(),date:new Date().toISOString(),name:FL.r.name,rid:FL.r.id,
+    dur:sec,held:FL.held,n:FL.done,of:FL.steps.length});
+  if(FL.ctx==='workout'&&state.active){
+    const line='Cooldown: '+FL.r.name+' · '+Math.max(1,Math.round(sec/60))+' min'+(FL.done<FL.steps.length?' ('+FL.done+'/'+FL.steps.length+' poses)':'');
+    state.active.notes=(state.active.notes?state.active.notes+'\n':'')+line;
+  }
+  save();
+}
+function flowTickLoop(){
+  if(!FL.open)return;
+  if(FL.ph==='hold'||FL.ph==='prep'){
+    const msLeft=FL.end-Date.now(),left=Math.ceil(msLeft/1000);
+    if(msLeft<=0){if(FL.ph==='hold')flowStepDone();else flowHold();return;}
+    if(left<=3&&!FL.said['t'+left]){FL.said['t'+left]=1;flTick();}
+    if(FL.ph==='hold'&&FL.dur>=40&&!FL.said.half&&left<=Math.floor(FL.dur/2)){FL.said.half=1;flSay('Halfway. Keep breathing.');}
+    flowTimeUI(msLeft);
+  }
+}
+setInterval(flowTickLoop,200);
+function flowTimeUI(msLeft){
+  const t=$('#fl-time'),arc=$('#fl-arc'); if(!t)return;
+  const tot=FL.dur*1000,ms=FL.ph==='paused'?FL.left:FL.ph==='ready'?tot:Math.max(0,msLeft);
+  const sec=Math.ceil(ms/1000);t.textContent=sec>=60?Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):String(sec);
+  const C=2*Math.PI*64;arc.style.strokeDashoffset=(C*(1-(tot?ms/tot:0))).toFixed(1);
+}
+const flEase=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+function flowFrame(now){
+  if(!FL.open)return;
+  FL.raf=requestAnimationFrame(flowFrame);
+  const fig=$('#fl-fig'),st=flowStep(); if(!fig||!st||FL.ph==='done')return;
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t=(Date.now()-FL.ph0)/1000;let u;
+  if(reduce)u=1;
+  else if(FL.ph==='paused')u=FL.u;
+  else if(FL.ph==='hold'){
+    if(st.p.flow)u=.5-.5*Math.cos(2*Math.PI*t/6);
+    else u=FL.uFrom+(1-FL.uFrom)*flEase(t/1.4)-.06*(.5-.5*Math.cos(2*Math.PI*Math.max(0,t-1.4)/5));
+  }else{ // ready / prep: demo the move into the pose on a loop
+    const c=t%7.5;u=c<1?0:c<3?flEase((c-1)/2):c<5.8?1:c<7.2?1-flEase((c-5.8)/1.4):0;
+  }
+  if(FL.ph!=='hold')FL.uFrom=u;
+  FL.u=u;fig.innerHTML=figSVG(st.p,u,st.mirror);
+}
+function flowRingTap(){
+  flUnlock();
+  if(FL.ph==='ready'){FL.uFrom=FL.u;flowHold();return;}
+  if(FL.ph==='prep'){FL.uFrom=FL.u;flowHold();return;}
+  if(FL.ph==='hold'){FL.left=FL.end-Date.now();FL.ph='paused';flHush();flowRender();return;}
+  if(FL.ph==='paused'){FL.end=Date.now()+FL.left;FL.ph='hold';FL.ph0=Date.now()-1400;FL.uFrom=1;flowRender();}
+}
+function flowJump(d){
+  const j=FL.i+d; if(j<0||j>=FL.steps.length)return;
+  FL.i=j;flHush();FL.uFrom=0;flowReady(false);
+  flSay(flAnnounce(flowStep()));FL.annFor=j;
+}
+function flowRender(){
+  const el=$('#flow'); if(!el||!FL.open)return;
+  const r=FL.r,st=flowStep(),nx=FL.steps[FL.i+1],n=FL.steps.length;
+  const xIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  if(FL.ph==='done'){
+    const sec=Math.round((Date.now()-FL.t0)/1000);
+    el.innerHTML=`<div class="flwrap">
+      <div class="flbar"><button class="iconbtn" data-action="fl-close" aria-label="Close">${xIcon}</button><div></div></div>
+      <div class="fldone">
+        <div class="flcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <div class="eyebrow" style="color:var(--good)">Session complete</div>
+        <h1 class="display" style="margin:4px 0 16px">${esc(r.name)}</h1>
+        <div class="tiles" style="width:100%">
+          <div class="tile"><div class="v">${Math.max(1,Math.round(sec/60))}</div><div class="u">minutes</div></div>
+          <div class="tile"><div class="v">${FL.done}</div><div class="u">poses held</div></div>
+          <div class="tile"><div class="v">${fmtSec(FL.held)}</div><div class="u">time stretching</div></div>
+        </div>
+        <p class="tiny muted" style="margin:0 0 16px;text-align:center">Saved to History${FL.ctx==='workout'&&state.active?' and added to your workout notes':''}.</p>
+        <button class="btn primary" data-action="fl-close">${FL.ctx==='workout'&&state.active?'Back to workout':'Done'}</button>
+      </div></div>`;
+    return;
+  }
+  const lbl={ready:'Tap to start',prep:'Get into position',hold:'Tap to pause',paused:'Paused · tap to resume'}[FL.ph];
+  const ringCls={ready:'idle',prep:'prep',hold:'hold',paused:'paused'}[FL.ph];
+  const seg=FL.steps.map((_,k)=>`<i class="${k<FL.i?'on':k===FL.i?'cur':''}"></i>`).join('');
+  el.innerHTML=`<div class="flwrap">
+    <div class="flbar">
+      <button class="iconbtn" data-action="fl-exit" aria-label="End session">${xIcon}</button>
+      <div class="mid"><div class="ttl">${esc(r.name)}</div><div class="sub num">Pose ${FL.i+1} of ${n}</div></div>
+      <button class="iconbtn ${flowVoiceOn()?'on':''}" data-action="fl-voice" aria-label="Voice instructions ${flowVoiceOn()?'on':'off'}" aria-pressed="${flowVoiceOn()}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>${flowVoiceOn()?'<path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>':'<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg></button>
+      <button class="flauto ${flowAuto()?'on':''}" data-action="fl-auto" aria-pressed="${flowAuto()}">Auto${flowAuto()?' '+flowGap()+'s':''}</button>
+    </div>
+    <div class="flseg">${seg}</div>
+    <div class="flstage"><svg id="fl-fig" viewBox="0 0 ${FG.W} ${FG.H}" role="img" aria-label="${esc(st.p.name)}">${figSVG(st.p,FL.u,st.mirror)}</svg>
+      ${st.side?`<span class="flside">${st.side}</span>`:''}</div>
+    <div class="flinfo">
+      <h1 class="display">${esc(st.p.name)}</h1>
+      <p class="flcue">${esc(st.p.cue)}</p>
+    </div>
+    <div class="flctl">
+      <button class="iconbtn" data-action="fl-prev" aria-label="Previous pose" ${FL.i?'':'disabled'}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="flring ${ringCls}" data-action="fl-ring" aria-label="${lbl}">
+        <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" class="trk"/>
+          <circle id="fl-arc" cx="75" cy="75" r="64" class="arc" stroke-dasharray="${(2*Math.PI*64).toFixed(1)}" transform="rotate(-90 75 75)"/></svg>
+        <span class="in"><span class="t num" id="fl-time"></span><span class="l">${lbl}</span></span></button>
+      <button class="iconbtn" data-action="fl-next" aria-label="Skip to next pose" ${nx?'':'disabled'}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="flnext">${nx?`${figThumb(nx.p,nx.mirror)}<div style="min-width:0"><div class="eyebrow">Up next</div>
+      <div class="nm">${esc(nx.p.name)}${nx.side?` <span class="muted">· ${nx.side.split(' ')[0].toLowerCase()}</span>`:''}</div></div><div class="num muted tiny" style="margin-left:auto">${fmtSec(nx.s)}</div>`
+      :`<div><div class="eyebrow">Up next</div><div class="nm">Finish 🎉</div></div>`}</div>
+  </div>`;
+  flowTimeUI(FL.ph==='hold'||FL.ph==='prep'?FL.end-Date.now():0);
+}
+function flowExitHTML(){
+  return `<div class="grab"></div><h2 class="display" style="margin-bottom:8px">End this session?</h2>
+    <p class="muted" style="margin:0 0 16px">${FL.done?`You've held ${FL.done} of ${FL.steps.length} poses.`:'Nothing has been held yet.'}</p>
+    <div class="stack">${FL.done?`<button class="btn primary" data-action="fl-end-save">Save progress and exit</button>`:''}
+      <button class="btn danger" data-action="fl-end-discard">${FL.done?'Exit without saving':'Exit'}</button>
+      <button class="btn ghost" data-action="close-sheet">Keep going</button></div>`;
+}
+
+/* ============ stretch & yoga: library, routine detail, builder ============ */
+function flowPrefsHTML(){
+  const g=flowGap();
+  return `<div class="card"><div class="eyebrow" style="margin-bottom:8px">Voice instructions</div>
+      <div class="seg"><button class="${flowVoiceOn()?'on':''}" data-action="fl-pref" data-k="voice" data-v="1">On</button>
+      <button class="${!flowVoiceOn()?'on':''}" data-action="fl-pref" data-k="voice" data-v="0">Off</button></div>
+      <p class="tiny muted" style="margin:8px 0 0">Reads out each pose and its cues using your phone's built-in voice.</p></div>
+    <div class="card"><div class="eyebrow" style="margin-bottom:8px">Auto-start next pose</div>
+      <div class="seg"><button class="${flowAuto()?'on':''}" data-action="fl-pref" data-k="auto" data-v="1">On</button>
+      <button class="${!flowAuto()?'on':''}" data-action="fl-pref" data-k="auto" data-v="0">Off</button></div>
+      ${flowAuto()?`<div class="eyebrow" style="margin:12px 0 8px">Time to get into position</div>
+      <div class="chips">${[5,10,15,20].map(s=>`<button class="chip ${g===s?'on':''}" data-action="fl-pref" data-k="gap" data-v="${s}">${s}s</button>`).join('')}</div>`:''}
+      <p class="tiny muted" style="margin:8px 0 0">${flowAuto()?'After each hold, the next pose starts by itself after this countdown.':'After each hold, the player waits for you to tap the timer.'}</p></div>`;
+}
+function flowRow(r){
+  const items=flowItems(r),secs=flowSecs(r);
+  return `<button class="card tap flrow" data-action="fl-open" data-id="${r.id}">
+    ${items.length?figThumb(getPose(items[Math.min(1,items.length-1)].p)):''}
+    <div style="min-width:0;flex:1"><div style="font-weight:700">${esc(r.name)}</div>
+      <div class="tiny muted num">${flowMinStr(secs)} · ${items.length} pose${items.length===1?'':'s'}</div>
+      ${r.d?`<div class="tiny muted" style="margin-top:2px">${esc(r.d)}</div>`:''}</div>
+    <div style="color:var(--brass);font-weight:800;flex:none">→</div></button>`;
+}
+function flowLibHTML(){
+  const rec=state.active&&UI.mode==='workout'?getFlow(cooldownFor(state.active.type)):null;
+  return `<div class="grab"></div>
+    <div class="eyebrow">Guided sessions</div><h2 class="display" style="margin:2px 0 14px">Stretch &amp; Yoga</h2>
+    ${rec?`<div class="eyebrow" style="margin:0 0 8px;color:var(--brass)">Suggested cooldown</div>${flowRow(rec)}`:''}
+    <div class="eyebrow" style="margin:14px 0 8px">Routines</div>
+    ${ROUTINES.filter(r=>r!==rec).map(flowRow).join('')}
+    <div class="eyebrow" style="margin:14px 0 8px">My routines</div>
+    ${state.flows.length?state.flows.map(flowRow).join(''):'<p class="tiny muted" style="margin:0 0 10px">Build your own, or open a routine above and tap “Customize a copy”.</p>'}
+    <button class="btn ghost" data-action="fl-new">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Build a routine</button>
+    <div class="eyebrow" style="margin:18px 0 8px">Player settings</div>
+    ${flowPrefsHTML()}`;
+}
+function flowDetailHTML(id){
+  const r=getFlow(id); if(!r)return '';
+  const items=flowItems(r),mine=!!state.flows.find(f=>f.id===id),two=items.filter(x=>getPose(x.p).sides).length;
+  return `<div class="grab"></div>
+    <button class="btn ghost sm" data-action="fl-lib" style="margin-bottom:10px">← All routines</button>
+    <div class="eyebrow">${mine?'My routine':'Routine'}</div>
+    <h2 class="display" style="margin:2px 0 4px">${esc(r.name)}</h2>
+    <div class="tiny muted num" style="margin-bottom:${r.d?4:12}px">${flowMinStr(flowSecs(r))} · ${items.length} poses${two?' · '+two+' done on both sides':''}</div>
+    ${r.d?`<p class="tiny muted" style="margin:0 0 12px">${esc(r.d)}</p>`:''}
+    <button class="btn primary" data-action="fl-start" data-id="${r.id}" style="margin-bottom:12px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Start</button>
+    ${items.map((x,k)=>{const p=getPose(x.p);return `<div class="flitem">${figThumb(p)}
+      <div style="min-width:0;flex:1"><div style="font-weight:650">${esc(p.name)}</div>
+      <div class="tiny muted">${esc(p.area.join(' · '))}</div></div>
+      <div class="num tiny" style="text-align:right;flex:none"><b>${fmtSec(x.s)}</b>${p.sides?'<div class="muted">each side</div>':''}</div></div>`;}).join('')}
+    <div class="stack" style="margin-top:12px">
+    ${mine?`<div class="row" style="gap:8px">
+        <button class="btn ghost sm" style="flex:1" data-action="fl-edit" data-id="${r.id}">Edit</button>
+        <button class="btn ghost sm" style="flex:1" data-action="fl-copy" data-id="${r.id}">Duplicate</button>
+        <button class="btn danger sm" style="flex:1" data-action="fl-del" data-id="${r.id}">Delete</button></div>`
+      :`<button class="btn ghost sm" data-action="fl-copy" data-id="${r.id}">Customize a copy</button>`}
+    </div>`;
+}
+function uniqueFlowName(name){
+  const taken=new Set(allFlows().map(f=>f.name));
+  const base=name.replace(/ \(copy(?: \d+)?\)$/,'');
+  let cand=base+' (copy)',n=1;
+  while(taken.has(cand)){n++;cand=base+' (copy '+n+')';}
+  return cand;
+}
+function flowBuilderHTML(){
+  const b=UI.fb;
+  if(b.step==='pick'){
+    const list=POSES.filter(p=>!b.area||p.area.includes(b.area));
+    return `<div class="grab"></div>
+      <div class="hrow" style="margin-bottom:10px"><div><div class="eyebrow">Add poses</div><h2 class="display">Pose library</h2></div>
+        <button class="btn ghost sm" data-action="fb-back">Back</button></div>
+      <div class="chips scroll" style="margin-bottom:12px">
+        <button class="chip ${!b.area?'on':''}" data-action="fb-area" data-id="">All</button>
+        ${POSE_AREAS.map(a=>`<button class="chip ${b.area===a?'on':''}" data-action="fb-area" data-id="${a}">${a}</button>`).join('')}</div>
+      ${list.map(p=>`<button class="exrow ${b.sel.includes(p.id)?'sel':''}" data-action="fb-toggle" data-id="${p.id}">
+        ${figThumb(p)}<div style="min-width:0"><div class="nm">${esc(p.name)}</div>
+        <div class="sub">${esc(p.area.join(' · '))}${p.sides?' · both sides':''}</div></div>
+        <div class="right"><span class="addmark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div></button>`).join('')}
+      <div style="position:sticky;bottom:0;padding-top:10px;background:var(--bg)">
+        <button class="btn primary" data-action="fb-add" ${b.sel.length?'':'disabled'}>Add ${b.sel.length||''} pose${b.sel.length===1?'':'s'}</button></div>`;
+  }
+  const secs=b.items.reduce((a,x)=>a+x.s*(getPose(x.p).sides?2:1),0);
+  return `<div class="grab"></div>
+    <div class="eyebrow">${b.id?'Edit routine':'New routine'}</div><h2 class="display" style="margin:2px 0 14px">Build a routine</h2>
+    <div class="field"><label for="fb-name">Name</label>
+      <input id="fb-name" data-field="fb-name" maxlength="40" placeholder="e.g. Post-run stretch" value="${esc(b.name)}"></div>
+    <div class="spread" style="margin:4px 0 8px"><div class="eyebrow">Poses</div>
+      <div class="tiny muted num">${b.items.length} · ${fmtSec(secs)} of holds</div></div>
+    ${b.items.length?b.items.map((x,k)=>{const p=getPose(x.p);return `<div class="flitem">
+      ${figThumb(p)}
+      <div style="min-width:0;flex:1"><div style="font-weight:650">${esc(p.name)}</div>
+        <div class="tgrow"><button class="tstep" data-action="fb-sec" data-k="${k}" data-d="-5" aria-label="Shorter">−</button>
+          <span class="tval num">${fmtSec(x.s)}</span>
+          <button class="tstep" data-action="fb-sec" data-k="${k}" data-d="5" aria-label="Longer">+</button>
+          ${p.sides?'<span class="tiny muted" style="margin-left:4px">each side</span>':''}</div></div>
+      <div class="row" style="gap:4px;flex:none">
+        ${moveBtn('fb-move',{k},-1,k===0,'Move up')}${moveBtn('fb-move',{k},1,k===b.items.length-1,'Move down')}
+        <button class="iconbtn" style="width:30px;height:30px" data-action="fb-rm" data-k="${k}" aria-label="Remove ${esc(p.name)}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      </div>`;}).join(''):'<div class="empty" style="padding:20px">No poses yet.</div>'}
+    <button class="btn ghost" data-action="fb-pick" style="margin-top:4px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add poses</button>
+    <div class="stack" style="margin-top:12px">
+      <button class="btn primary" data-action="fb-save" ${b.items.length?'':'disabled'}>Save routine</button>
+      <button class="btn ghost" data-action="${b.id?'fl-open':'fl-lib'}" data-id="${b.id||''}">Cancel</button></div>`;
+}
+function flowBuilderRedraw(){const sh=$('#sheet'),y=sh.scrollTop;sh.innerHTML=flowBuilderHTML();sh.scrollTop=y;}
+
+/* ============ stretch & yoga: history ============ */
+function flowCard(s){
+  return `<button class="card tap" style="width:100%;text-align:left" data-action="fs-open" data-id="${s.id}">
+    <div class="spread"><div>
+      <div style="font-weight:700"><span class="dot flow" style="margin-right:7px;vertical-align:2px"></span>${esc(s.name)}</div>
+      <div class="tiny muted num">${fmtDateY(s.date)} · ${Math.max(1,Math.round(s.dur/60))} min · ${s.n}${s.n<s.of?' of '+s.of:''} poses</div>
+    </div><span class="tag">Stretch</span></div></button>`;
+}
+function flowLogHTML(id){
+  const s=state.flowLog.find(x=>x.id===id); if(!s)return '';
+  const r=getFlow(s.rid);
+  return `<div class="grab"></div>
+    <div class="eyebrow num">${fmtDateY(s.date)} · ${new Date(s.date).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</div>
+    <h2 class="display" style="margin:4px 0 14px">${esc(s.name)}</h2>
+    <div class="tiles">
+      <div class="tile"><div class="v">${Math.max(1,Math.round(s.dur/60))}</div><div class="u">minutes</div></div>
+      <div class="tile"><div class="v">${s.n}${s.n<s.of?'<span class="muted" style="font-size:14px">/'+s.of+'</span>':''}</div><div class="u">poses held</div></div>
+      <div class="tile"><div class="v">${fmtSec(s.held||0)}</div><div class="u">time stretching</div></div>
+    </div>
+    <div class="stack">
+      ${r?`<button class="btn primary" data-action="fl-start" data-id="${r.id}">Do it again</button>`:''}
+      <button class="btn danger sm" data-action="fs-del" data-id="${s.id}">Delete session</button></div>`;
+}
+function flowWeekCount(){
+  const now=new Date(),sun=new Date(now.getFullYear(),now.getMonth(),now.getDate()-now.getDay());
+  return state.flowLog.filter(s=>new Date(s.date)>=sun).length;
+}
+
+/* ============ stretch & yoga: actions ============ */
+Object.assign(ACT,{
+  'fl-lib':()=>openSheet(flowLibHTML(),'flowlib'),
+  'fl-open':el=>{if(!el.dataset.id){openSheet(flowLibHTML(),'flowlib');return;}openSheet(flowDetailHTML(el.dataset.id),'flow:'+el.dataset.id);},
+  'fl-start':el=>flowStart(el.dataset.id),
+  'fl-pref':el=>{const k=el.dataset.k,v=+el.dataset.v;
+    if(k==='voice'){state.settings.flowVoice=!!v;if(v){flUnlock();flSay('Voice instructions on.');}else flHush();}
+    else if(k==='auto')state.settings.flowAuto=!!v;
+    else if(k==='gap')state.settings.flowGap=v;
+    save();
+    const sh=$('#sheet'),y=sh.scrollTop;
+    sh.innerHTML=sheetKind==='settings'?settingsHTML():sheetKind==='flowlib'?flowLibHTML():
+      (sheetKind||'').startsWith('flow:')?flowDetailHTML(sheetKind.slice(5)):sh.innerHTML;
+    sh.scrollTop=y;},
+  'fl-ring':()=>flowRingTap(),
+  'fl-prev':()=>flowJump(-1),
+  'fl-next':()=>flowJump(1),
+  'fl-voice':()=>{state.settings.flowVoice=!flowVoiceOn();save();
+    if(flowVoiceOn()){flUnlock();flSay('Voice on.');}else flHush();
+    flowRender();toast(flowVoiceOn()?'Voice instructions on':'Voice instructions off');},
+  'fl-auto':()=>{state.settings.flowAuto=!flowAuto();save();
+    if(!flowAuto()&&FL.ph==='prep')flowReady(false); else flowRender();
+    toast(flowAuto()?'Next pose starts automatically after '+flowGap()+'s':'Tap the timer to start each pose');},
+  'fl-exit':()=>{
+    if(!FL.done&&FL.ph==='ready'&&FL.i===0){flowClose();return;}
+    openSheet(flowExitHTML());},
+  'fl-end-save':()=>{flowLogSave();closeSheet();flowClose();toast('Session saved');},
+  'fl-end-discard':()=>{closeSheet();flowClose();},
+  'fl-close':()=>flowClose(),
+  'fl-new':()=>{UI.fb={id:null,name:'',items:[],step:'list',sel:[],area:''};openSheet(flowBuilderHTML(),'flowbuild');},
+  'fl-edit':el=>{const r=state.flows.find(f=>f.id===el.dataset.id); if(!r)return;
+    UI.fb={id:r.id,name:r.name,items:flowItems(r).map(x=>({p:x.p,s:x.s})),step:'list',sel:[],area:''};
+    openSheet(flowBuilderHTML(),'flowbuild');},
+  'fl-copy':el=>{const r=getFlow(el.dataset.id); if(!r)return;
+    UI.fb={id:null,name:uniqueFlowName(r.name),items:flowItems(r).map(x=>({p:x.p,s:x.s})),step:'list',sel:[],area:''};
+    openSheet(flowBuilderHTML(),'flowbuild');},
+  'fl-del':el=>{if(!armed(el))return;
+    state.flows=state.flows.filter(f=>f.id!==el.dataset.id);save();openSheet(flowLibHTML(),'flowlib');toast('Routine deleted');},
+  'fb-pick':()=>{UI.fb.step='pick';UI.fb.sel=[];$('#sheet').innerHTML=flowBuilderHTML();$('#sheet').scrollTop=0;},
+  'fb-back':()=>{UI.fb.step='list';flowBuilderRedraw();},
+  'fb-area':el=>{UI.fb.area=el.dataset.id;flowBuilderRedraw();},
+  'fb-toggle':el=>{const b=UI.fb,id=el.dataset.id,i=b.sel.indexOf(id);
+    if(i>=0)b.sel.splice(i,1);else b.sel.push(id);flowBuilderRedraw();},
+  'fb-add':()=>{const b=UI.fb;b.items.push(...b.sel.map(id=>({p:id,s:getPose(id).s})));
+    b.sel=[];b.step='list';flowBuilderRedraw();$('#sheet').scrollTop=$('#sheet').scrollHeight;},
+  'fb-sec':el=>{const x=UI.fb.items[+el.dataset.k];x.s=Math.max(5,Math.min(600,x.s+ +el.dataset.d));flowBuilderRedraw();},
+  'fb-move':el=>{arrMove(UI.fb.items,+el.dataset.k,+el.dataset.dir);flowBuilderRedraw();},
+  'fb-rm':el=>{UI.fb.items.splice(+el.dataset.k,1);flowBuilderRedraw();},
+  'fb-save':()=>{const b=UI.fb,name=b.name.trim();
+    if(!name){toast('Give it a name');$('#fb-name').focus();return;}
+    if(!b.items.length){toast('Add at least one pose');return;}
+    if(allFlows().some(f=>f.name===name&&f.id!==b.id)){toast('Another routine already has that name');return;}
+    let r=b.id&&state.flows.find(f=>f.id===b.id);
+    if(r){r.name=name;r.items=b.items.map(x=>({p:x.p,s:x.s}));}
+    else{r={id:'f'+Date.now(),name,items:b.items.map(x=>({p:x.p,s:x.s}))};state.flows.push(r);}
+    save();render();openSheet(flowDetailHTML(r.id),'flow:'+r.id);toast(b.id?'Routine updated':'Routine saved');},
+  'fs-open':el=>openSheet(flowLogHTML(el.dataset.id)),
+  'fs-del':el=>{if(!armed(el))return;
+    state.flowLog=state.flowLog.filter(s=>s.id!==el.dataset.id);save();closeSheet();render();toast('Session deleted');},
+});
+
 /* ============ wiring ============ */
 /* light haptic on every control, a firmer one for timer starts */
-const HEAVY_TAPS=new Set(['rest','amrap-go','amrap-round','done','finish','save-workout','plan-start','tpl-start']);
+const HEAVY_TAPS=new Set(['rest','amrap-go','amrap-round','done','finish','save-workout','plan-start','tpl-start','fl-ring','fl-start']);
 const buzz=ms=>{if(state.settings.haptics!==false&&navigator.vibrate)navigator.vibrate(ms);};
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-action]');
@@ -2210,6 +2931,7 @@ document.addEventListener('input',e=>{
   if(!f)return;
   if(f==='w'||f==='r'||f==='dist'||f==='rmin'||f==='rsec')setVal(el.dataset.ei,el.dataset.si,f,el.value);
   else if(f==='wnotes'){if(state.active){state.active.notes=el.value;save();}}
+  else if(f==='fb-name'){if(UI.fb)UI.fb.name=el.value;}
   else if(f==='tgsets'||f==='tgreps'||f==='tgmin'||f==='tgsec'||f==='tgw'){
     const si=+el.dataset.si,xi=+el.dataset.xi,t=ensureTg(si,xi);
     if(f==='tgw'){const raw=el.value.trim();
@@ -2232,6 +2954,7 @@ document.addEventListener('pointerdown',chartHover);
 document.addEventListener('pointerout',chartLeave);
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('#sheetwrap').hidden){closeSheet();return;}
+  if(e.key==='Escape'&&FL.open){ACT[FL.ph==='done'?'fl-close':'fl-exit']();return;}
   if(e.key==='Enter'&&e.target&&e.target.id==='tpl-newname'){ // Enter commits the rename
     const btn=$('[data-action="tpl-rename-save"]'); if(btn)btn.click();}
 });
