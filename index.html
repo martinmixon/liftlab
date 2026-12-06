@@ -268,7 +268,7 @@
 
   /* stretch & yoga player (full-screen, sits above the tab bar, below sheets) */
   body.flowing{overflow:hidden;}
-  #flow{position:fixed;inset:0;z-index:30;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;}
+  #flow,#xtimer{position:fixed;inset:0;z-index:30;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;}
   .flwrap{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
     padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));}
   .flbar{display:flex;align-items:center;gap:8px;padding:4px 0 10px;}
@@ -321,6 +321,18 @@
     display:flex;align-items:center;justify-content:center;margin-bottom:14px;}
   .flcheck svg{width:38px;height:38px;}
   .dot.flow{background:var(--good);}
+  /* exercise timer */
+  .btn.ghost.xtbtn{width:100%;margin:2px 0 8px;border-color:var(--brass);color:var(--brass);}
+  .xtmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 0 20px;}
+  .xtside{font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brass);
+    background:var(--brass-dim);border-radius:10px;padding:7px 16px;margin-bottom:22px;min-height:36px;}
+  .xtside.rest{color:var(--good);background:var(--good-dim);}
+  .xtside.blank{background:none;}
+  .flring.xtring{width:230px;height:230px;}
+  .flring.xtring .t{font-size:64px;}
+  .flring.xtring .l{font-size:12px;max-width:150px;}
+  .flring.rest .arc{stroke:var(--good);}
+  .flring.rest .t{color:var(--good);}
   .homeflow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;}
   .homeflow .ic{width:40px;height:40px;border-radius:11px;background:var(--good-dim);color:var(--good);
     display:flex;align-items:center;justify-content:center;flex:none;}
@@ -363,6 +375,7 @@
 </div>
 <div id="toast" role="status"></div>
 <div id="flow" hidden></div>
+<div id="xtimer" hidden></div>
 
 <script>
 'use strict';
@@ -372,6 +385,8 @@
 const PAIR_IDS=new Set(['db-bench','inc-db-press','db-fly','db-shoulder','arnold','lat-raise',
   'front-raise','rear-delt','db-curl','hammer-curl','incline-curl','wrist-curl',
   'bss','walking-lunge','reverse-lunge','step-up','farmers-carry','db-squat-thruster']);
+/* timed holds done once per side: the exercise timer runs the right side, then the left */
+const SIDE_IDS=new Set(['side-plank']);
 const LIB=[
 // [id, name, group, equipment, region U/L/F, patterns, bodyweightOnly]
 ['bb-bench','Barbell Bench Press','Chest','Barbell','U',['push']],
@@ -497,7 +512,7 @@ const LIB=[
 ['db-squat-thruster','Dumbbell Squat Thruster',['Quads','Shoulders','Conditioning'],'Dumbbell','F',['squat','push','cond']],
 ['wall-ball','Wall Ball',['Conditioning','Quads','Shoulders'],'Other','F',['squat','push','cond']],
 ].map(a=>({id:a[0],name:a[1],m:[].concat(a[2]),eq:a[3],r:a[4],p:a[5],bw:!!a[6],t:!!a[7],dist:!!a[8],
-  hands:PAIR_IDS.has(a[0])?2:1}));
+  hands:PAIR_IDS.has(a[0])?2:1,sides:SIDE_IDS.has(a[0])}));
 
 const GROUPS=['Chest','Back','Shoulders','Biceps','Triceps','Forearms','Quads','Hamstrings','Glutes','Calves','Core','Conditioning'];
 const EQUIPS=['Barbell','Dumbbell','Cable','Bands','Machine','Cardio','Bodyweight','Kettlebell','Other'];
@@ -530,7 +545,7 @@ const secName=id=>{const s=SECTIONS.find(k=>k.id===id);return s?s.name:'';};
 const CARDIO_FILTER=e=>e.m.includes('Conditioning')||e.p.includes('cond'); // cardio section shows conditioning exercises regardless of workout type
 
 /* ============ state ============ */
-const APP_VERSION='1.29';
+const APP_VERSION='1.30';
 const DBKEY='liftlab.v1';
 const blank=()=>({settings:{units:'lbs',rest:[30,60,90]},custom:[],workouts:[],bodyweight:[],planned:[],templates:[],
   flows:[],flowLog:[],active:null}); // flows = my stretch routines, flowLog = finished stretch sessions
@@ -1035,6 +1050,10 @@ function entryHTML(en,ei){
     </div>
     ${sheadHTML(ex)}
     ${en.sets.map((s,si)=>setRowHTML(en,ei,s,si,ex)).join('')}
+    ${exMode(ex)==='time'&&!state.active.past&&!state.active.editing?(()=>{const k=xtNext(en);
+      return k<0?'':`<button class="btn ghost sm xtbtn" data-action="xt-open" data-ei="${ei}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+        Start timer · set ${k+1} · ${fmtSec(xtTarget(en.sets[k]))}${ex.sides?' each side':''}</button>`;})():''}
     <div class="setbtns">
       <button class="btn ghost sm" data-action="add-set" data-ei="${ei}">+ Set</button>
       ${en.sets.length>1?`<button class="btn ghost sm" data-action="rm-set" data-ei="${ei}">− Set</button>`:''}
@@ -1049,7 +1068,7 @@ function entryHTML(en,ei){
 function sheadHTML(ex){
   const m=exMode(ex);
   if(m==='cardio')return `<div class="shead cardio"><div>#</div><div>Dist (${distUnit()})</div><div>Time m:s</div><div></div></div>`;
-  if(m==='time')return `<div class="shead time"><div>#</div><div>Time (min : sec)</div><div></div></div>`;
+  if(m==='time')return `<div class="shead time"><div>#</div><div>Time (min : sec)${ex.sides?' · each side':''}</div><div></div></div>`;
   return `<div class="shead"><div>#</div><div>${unit()==='kg'?'KG':'LBS'}</div><div>Reps</div><div></div></div>`;
 }
 function timeFld(ei,si,s){
@@ -1236,6 +1255,7 @@ function customFormHTML(){
       <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf-pull" style="width:16px;height:16px;padding:0">Pull days</label>
       <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf-bw" style="width:16px;height:16px;padding:0">Bodyweight-only</label>
       <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf-t" style="width:16px;height:16px;padding:0">Timed — log min:sec</label>
+      <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf-sides" style="width:16px;height:16px;padding:0">Timed, each side (like Side Plank)</label>
       <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf-dist" style="width:16px;height:16px;padding:0">Cardio — log distance &amp; time</label>
       <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf-pair" style="width:16px;height:16px;padding:0">A dumbbell in each hand (log per hand)</label>
     </div></div>
@@ -1768,7 +1788,7 @@ function settingsHTML(){
     <div class="card"><div class="eyebrow" style="margin-bottom:8px">Workout notification</div>
       <div class="seg"><button class="${state.settings.notify?'on':''}" data-action="notify" data-id="on">On</button>
       <button class="${!state.settings.notify?'on':''}" data-action="notify" data-id="off">Off</button></div>
-      <p class="tiny muted" style="margin:8px 0 0">Shows a notification while a workout is running with the elapsed time and any active timer, and alerts you when a rest or EMOM interval ends. Android only — iOS does not allow it.</p></div>
+      <p class="tiny muted" style="margin:8px 0 0">Shows a notification while a workout is running with the elapsed time and any active timer, and alerts you when a rest or EMOM interval ends, or when an exercise timer switches sides or finishes a set. A paired watch (like a Pixel Watch) shows and buzzes with these too. Android only — iOS does not allow it.</p></div>
     <div class="eyebrow" style="margin:16px 0 8px">Stretch &amp; Yoga player</div>
     ${flowPrefsHTML()}
     <div class="card"><div class="eyebrow" style="margin-bottom:8px">Your data</div>
@@ -1928,6 +1948,8 @@ async function updateWorkoutNote(force){
     bits.push((restRepeat?'EMOM ':'Rest ')+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'));}
   if(amrapEnd){const left=Math.max(0,Math.ceil((amrapEnd-now)/1000));
     bits.push('AMRAP '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · '+amrapRounds+' rds');}
+  if(XT.open&&(XT.ph==='hold'||XT.ph==='prep')){const ex=xtEx(),left=Math.max(0,Math.ceil((XT.end-now)/1000));
+    bits.push((ex?ex.name:'Timer')+(xtTwo(ex)?(XT.side?' (left)':' (right)'):'')+(XT.ph==='prep'?' starts in ':' ')+clock(left));}
   try{await reg.showNotification(state.active.name,{
     body:bits.join('  ·  '),tag:'liftlab-workout',renotify:false,silent:true,
     icon:'icon-192.png',badge:'icon-192.png',requireInteraction:true});}catch(_){}
@@ -2131,9 +2153,9 @@ const ACT={
     const m=[...document.querySelectorAll('.cf-g:checked')].map(c=>c.value);
     if(!m.length){toast('Pick at least one muscle group');return;}
     const p=[];if($('#cf-push').checked)p.push('push');if($('#cf-pull').checked)p.push('pull');
-    const isDist=$('#cf-dist').checked;
+    const isDist=$('#cf-dist').checked,sided=$('#cf-sides').checked&&!isDist;
     state.custom.push({id:'c'+Date.now(),name,m,eq:isDist?'Cardio':$('#cf-eq').value,
-      r:$('#cf-region').value,p,bw:$('#cf-bw').checked,t:$('#cf-t').checked||isDist,dist:isDist,
+      r:$('#cf-region').value,p,bw:$('#cf-bw').checked,t:$('#cf-t').checked||isDist||sided,dist:isDist,sides:sided,
       hands:$('#cf-pair').checked?2:1});
     save();closeSheet();render();toast('Added '+name);},
   'del-custom':el=>{if(!armed(el))return;
@@ -2898,7 +2920,7 @@ Object.assign(ACT,{
   'fl-next':()=>flowJump(1),
   'fl-voice':()=>{state.settings.flowVoice=!flowVoiceOn();save();
     if(flowVoiceOn()){flUnlock();flSay('Voice on.');}else flHush();
-    flowRender();toast(flowVoiceOn()?'Voice instructions on':'Voice instructions off');},
+    flowRender();xtRender();toast(flowVoiceOn()?'Voice instructions on':'Voice instructions off');},
   'fl-auto':()=>{state.settings.flowAuto=!flowAuto();save();
     if(!flowAuto()&&FL.ph==='prep')flowReady(false); else flowRender();
     toast(flowAuto()?'Next pose starts automatically after '+flowGap()+'s':'Tap the timer to start each pose');},
@@ -2941,9 +2963,154 @@ Object.assign(ACT,{
     state.flowLog=state.flowLog.filter(s=>s.id!==el.dataset.id);save();closeSheet();render();toast('Session deleted');},
 });
 
+/* ============ exercise timer (timed sets: plank, side plank, dead hang…) ============
+   ready → get-into-position countdown → hold → (left side: countdown → hold) → set logged + rest → ready for the next set.
+   Shares the Stretch & Yoga voice, beeps and get-into-position time. */
+const XT={open:false,ei:0,si:0,side:0,ph:'ready',end:0,left:0,dur:0,held:[],said:{},restTot:0};
+const xtEn=()=>state.active&&state.active.entries[XT.ei];
+const xtEx=()=>{const en=xtEn();return en?getEx(en.ex):null;};
+const xtTarget=s=>s&&s.r>0?s.r:30;
+const xtNext=en=>en.sets.findIndex(s=>!s.done);
+const xtTwo=ex=>!!(ex&&ex.sides);
+const secWords=s=>s<60?s+' seconds':Math.floor(s/60)+' minute'+(s>=120?'s':'')+(s%60?' '+(s%60)+' seconds':'');
+const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function xtOpen(ei){
+  const en=state.active&&state.active.entries[ei],ex=en&&getEx(en.ex); if(!ex)return;
+  const si=xtNext(en); if(si<0){toast('All sets are done');return;}
+  flUnlock();
+  Object.assign(XT,{open:true,ei,si,side:0,held:[],said:{}});
+  document.body.classList.add('flowing');$('#xtimer').hidden=false;
+  xtPrep(true);
+}
+function xtClose(){
+  XT.open=false;flHush();$('#xtimer').hidden=true;$('#xtimer').innerHTML='';
+  if(!FL.open)document.body.classList.remove('flowing');
+  render();updateWorkoutNote(true);
+}
+function xtPrep(intro){
+  const ex=xtEx(),en=xtEn(),s=en.sets[XT.si];
+  XT.ph='prep';XT.dur=flowGap();XT.end=Date.now()+XT.dur*1000;XT.said={};
+  if(intro)flSay(ex.name+'. Set '+(XT.si+1)+' of '+en.sets.length+'. '+secWords(xtTarget(s))
+    +(xtTwo(ex)?' each side, starting on the right':'')+'. Get into position.');
+  else flSay('Switch sides. Left side.');
+  xtRender();updateWorkoutNote(true);
+}
+function xtHold(){
+  XT.ph='hold';XT.dur=xtTarget(xtEn().sets[XT.si]);XT.end=Date.now()+XT.dur*1000;XT.said={};
+  flGo();xtRender();updateWorkoutNote(true);
+}
+function xtSideDone(held){
+  const ex=xtEx(),en=xtEn();
+  XT.held.push(held);flChime();
+  if(XT.side===0&&xtTwo(ex)){
+    XT.side=1;timerNote(ex.name+' — switch sides','Left side · get into position');xtPrep(false);return;}
+  const s=en.sets[XT.si];
+  s.r=Math.min(...XT.held); // two sides: the shorter hold is the one that counts
+  s.done=true;s.t=Date.now();save();render();
+  if(xtNext(en)>=0){
+    const rest=state.settings.rest[0];
+    startRest(rest);XT.ph='rest';XT.restTot=rest*1000;
+    flSay('Set '+(XT.si+1)+' done. Rest '+secWords(rest)+'.');
+    timerNote(ex.name+' — set '+(XT.si+1)+' done','Rest '+fmtSec(rest)+', then set '+(XT.si+2));
+  }else{
+    XT.ph='done';
+    flSay((en.sets.length>1?'All sets done.':'Set done.')+' Nice work.');
+    timerNote(ex.name+' — all sets done','Nice work');
+  }
+  xtRender();updateWorkoutNote(true);
+}
+function xtReady(){
+  const en=xtEn();XT.si=xtNext(en);
+  if(XT.si<0){XT.ph='done';xtRender();return;}
+  XT.side=0;XT.held=[];XT.ph='ready';
+  flSay('Rest over. Set '+(XT.si+1)+'. Tap the timer when you are ready.');
+  xtRender();
+}
+function xtTick(){
+  if(!XT.open)return;
+  if(!xtEn()){xtClose();return;}
+  if(XT.ph==='rest'){
+    if(!restEnd){xtReady();return;}
+    const ms=restEnd-Date.now();XT.restTot=Math.max(XT.restTot,ms);xtTime(ms,XT.restTot);return;}
+  if(XT.ph!=='hold'&&XT.ph!=='prep')return;
+  const ms=XT.end-Date.now(),left=Math.ceil(ms/1000);
+  if(ms<=0){if(XT.ph==='prep')xtHold();else xtSideDone(XT.dur);return;}
+  if(left<=3&&!XT.said['t'+left]){XT.said['t'+left]=1;flTick();}
+  if(XT.ph==='hold'&&XT.dur>=40&&!XT.said.half&&left<=Math.floor(XT.dur/2)){XT.said.half=1;flSay('Halfway.');}
+  xtTime(ms,XT.dur*1000);
+}
+setInterval(xtTick,200);
+function xtTime(ms,tot){
+  const t=$('#xt-time'),arc=$('#xt-arc'); if(!t)return;
+  const sec=Math.max(0,Math.ceil(ms/1000));t.textContent=sec>=60?clock(sec):String(sec);
+  const C=2*Math.PI*64;arc.style.strokeDashoffset=(C*(1-(tot?Math.max(0,ms)/tot:0))).toFixed(1);
+}
+function xtRingTap(){
+  flUnlock();
+  if(XT.ph==='ready'){xtPrep(true);return;}
+  if(XT.ph==='prep'){xtHold();return;}
+  if(XT.ph==='hold'){XT.left=XT.end-Date.now();XT.ph='paused';flHush();xtRender();return;}
+  if(XT.ph==='paused'){XT.end=Date.now()+XT.left;XT.ph='hold';xtRender();return;}
+  if(XT.ph==='rest'){restEnd=0;restRepeat=false;$('#restpill').hidden=true;xtReady();}
+}
+function xtRender(){
+  const el=$('#xtimer'); if(!el||!XT.open)return;
+  const en=xtEn(),ex=xtEx(); if(!en||!ex){xtClose();return;}
+  const two=xtTwo(ex),n=en.sets.length,s=en.sets[XT.si]||en.sets[n-1],tgt=xtTarget(s);
+  const xIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const bar=`<div class="flbar">
+      <button class="iconbtn" data-action="xt-close" aria-label="Close timer">${xIcon}</button>
+      <div class="mid"><div class="ttl">${esc(ex.name)}</div><div class="sub num">${XT.ph==='done'?n+' sets':'Set '+(XT.si+1)+' of '+n}${two?' · each side':''}</div></div>
+      <button class="iconbtn ${flowVoiceOn()?'on':''}" data-action="fl-voice" aria-label="Voice cues ${flowVoiceOn()?'on':'off'}" aria-pressed="${flowVoiceOn()}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>${flowVoiceOn()?'<path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>':'<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg></button>
+    </div>
+    <div class="flseg">${en.sets.map((x,k)=>`<i class="${x.done?'on':k===XT.si&&XT.ph!=='done'?'cur':''}"></i>`).join('')}</div>`;
+  if(XT.ph==='done'){
+    el.innerHTML=`<div class="flwrap">${bar}<div class="fldone">
+      <div class="flcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="eyebrow" style="color:var(--good)">All sets done</div>
+      <h1 class="display" style="margin:4px 0 14px">${esc(ex.name)}</h1>
+      <div class="tiny muted num" style="margin-bottom:18px">${en.sets.map((x,k)=>'Set '+(k+1)+': '+(x.done?fmtSec(x.r):'—')).join(' · ')}${two?' (each side)':''}</div>
+      <button class="btn primary" data-action="xt-close">Back to workout</button></div></div>`;
+    return;
+  }
+  const lbl={ready:'Tap to start',prep:'Get into position',hold:'Tap to pause',paused:'Paused · tap to resume',rest:'Rest · tap to skip'}[XT.ph];
+  const cls={ready:'idle',prep:'prep',hold:'hold',paused:'paused',rest:'rest'}[XT.ph];
+  const sideNow=XT.ph==='rest'||XT.ph==='ready'?'':XT.side?'Left side':'Right side';
+  const more=en.sets.some((x,k)=>!x.done&&k!==XT.si);
+  const next=XT.ph==='rest'||XT.ph==='ready'?`Set ${XT.ph==='rest'?XT.si+2:XT.si+1} · ${fmtSec(xtTarget(en.sets[xtNext(en)]))}${two?' each side':''}`
+    :two&&XT.side===0?`Left side · ${fmtSec(tgt)}`
+    :more?`Rest ${fmtSec(state.settings.rest[0])}, then set ${XT.si+2}`:'Finish';
+  el.innerHTML=`<div class="flwrap">${bar}
+    <div class="xtmain">
+      ${two&&sideNow?`<div class="xtside">${sideNow}</div>`:XT.ph==='rest'?'<div class="xtside rest">Rest</div>':'<div class="xtside blank"></div>'}
+      <button class="flring xtring ${cls}" data-action="xt-ring" aria-label="${lbl}">
+        <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" class="trk"/>
+          <circle id="xt-arc" cx="75" cy="75" r="64" class="arc" stroke-dasharray="${(2*Math.PI*64).toFixed(1)}" transform="rotate(-90 75 75)"/></svg>
+        <span class="in"><span class="t num" id="xt-time"></span><span class="l">${lbl}</span></span></button>
+      <div class="tiny muted num" style="margin-top:12px">Target ${fmtSec(tgt)}${two?' each side':''}</div>
+      <div class="row" style="gap:8px;margin-top:16px;min-height:42px">
+        ${XT.ph==='hold'||XT.ph==='paused'?`<button class="btn ghost sm" data-action="xt-early">Done early · log time held</button>`:''}
+        ${XT.ph==='rest'?`<button class="btn ghost sm" data-action="xt-rest-add">+30s</button><button class="btn ghost sm" data-action="xt-ring">Skip rest</button>`:''}
+      </div>
+    </div>
+    <div class="flnext"><div style="min-width:0;padding:4px 6px"><div class="eyebrow">Up next</div><div class="nm">${next}</div></div></div>
+  </div>`;
+  const ms=XT.ph==='rest'?restEnd-Date.now():XT.ph==='paused'?XT.left:XT.ph==='ready'?tgt*1000:XT.end-Date.now();
+  xtTime(ms,XT.ph==='rest'?XT.restTot:XT.ph==='ready'?tgt*1000:XT.dur*1000);
+}
+Object.assign(ACT,{
+  'xt-open':el=>xtOpen(+el.dataset.ei),
+  'xt-close':()=>xtClose(),
+  'xt-ring':()=>xtRingTap(),
+  'xt-early':()=>{const ms=XT.ph==='paused'?XT.left:XT.end-Date.now();
+    xtSideDone(Math.max(1,Math.round((XT.dur*1000-ms)/1000)));},
+  'xt-rest-add':()=>{restEnd=(restEnd||Date.now())+30000;XT.restTot+=30000;tickRest();},
+});
+
 /* ============ wiring ============ */
 /* light haptic on every control, a firmer one for timer starts */
-const HEAVY_TAPS=new Set(['rest','amrap-go','amrap-round','done','finish','save-workout','plan-start','tpl-start','fl-ring','fl-start']);
+const HEAVY_TAPS=new Set(['rest','amrap-go','amrap-round','done','finish','save-workout','plan-start','tpl-start','fl-ring','fl-start','xt-open','xt-ring']);
 const buzz=ms=>{if(state.settings.haptics!==false&&navigator.vibrate)navigator.vibrate(ms);};
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-action]');
@@ -2979,6 +3146,7 @@ document.addEventListener('pointerdown',chartHover);
 document.addEventListener('pointerout',chartLeave);
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('#sheetwrap').hidden){closeSheet();return;}
+  if(e.key==='Escape'&&XT.open&&$('#sheetwrap').hidden){xtClose();return;}
   if(e.key==='Escape'&&FL.open){ACT[FL.ph==='done'?'fl-close':'fl-exit']();return;}
   if(e.key==='Enter'&&e.target&&e.target.id==='tpl-newname'){ // Enter commits the rename
     const btn=$('[data-action="tpl-rename-save"]'); if(btn)btn.click();}
